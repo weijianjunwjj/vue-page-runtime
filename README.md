@@ -1,10 +1,10 @@
 # vue-page-runtime
 
-> vue-page-store 的任务编排插件 —— 在 `definePageStore` 中声明 `tasks`,把页面数据流搬到一处声明出来。
+> Vue 页面任务编排插件 —— 在 `definePageScope`(Vue 3) / `definePageStore`(Vue 2)中声明 `tasks`,把页面数据流搬到一处声明出来。
 
 ## 它为什么存在
 
-`vue-page-store` 已经能管理页面状态,但复杂页面真正难读的,往往不是状态本身,而是状态背后的数据流:
+页面级状态容器(Vue 3 的 `vue-page-scope` / Vue 2 的 `vue-page-store`)已经能管理页面状态,但复杂页面真正难读的,往往不是状态本身,而是状态背后的数据流:
 
 - 哪些请求进入页面就跑
 - 哪些请求只初始化一次
@@ -68,17 +68,27 @@ npm run build
 
 Host(二选一,任选其一作为运行宿主):
 
+- **Vue 3** —— `vue-page-scope@^0.1.0`(主要目标,本文档示例以 Vue 3 为主)
 - **Vue 2.6** —— `vue-page-store@^0.5.0`
-- **Vue 3** —— `vue-page-scope@^0.1.0` · **Vue 3 host support is experimental in alpha**
 
-> `vue-page-runtime` 自身不直接依赖 vue,它通过 host 在 install 时注入的 ctx 获取响应式能力。
-> Vue 3 适配目前只过了最小 smoke,尚未在真实业务页面验证,请勿在生产依赖其稳定性。
+> `vue-page-runtime` 自身不直接依赖 vue,它通过 host 在 install 时注入的 ctx 获取响应式能力——**任务语义(`trigger` / `canRun` / `reset` / `deps` / `$task` / `$loading`)在两个 host 上完全一致**,只有"如何定义、如何在组件里获取实例"不同(见[Vue 2 用法](#vue-2-用法辅助))。
+>
+> **成熟度**:任务语义已在 Vue 2 真实页面 Lab 验证通过;`vue-page-scope`(Vue 3)适配目前仅过最小 smoke,尚未经真实业务页面验证,生产环境请自行评估。
 
 ---
 
 ## 接入(3 步)
 
 **1. 全局注册一次**
+
+Vue 3(`vue-page-scope`):
+
+```js
+import { registerPlugin } from 'vue-page-scope'
+import taskPlugin from 'vue-page-runtime'
+
+registerPlugin(taskPlugin)
+```
 
 Vue 2(`vue-page-store`):
 
@@ -89,24 +99,15 @@ import taskPlugin from 'vue-page-runtime'
 registerPlugin(taskPlugin)
 ```
 
-Vue 3(`vue-page-scope`,experimental):
+两边 `registerPlugin(taskPlugin)` 写法完全一致,只是 `registerPlugin` 的来源不同。放在入口文件(`main.js` / `main.ts`)顶部即可。
+
+**2. 声明 tasks**(Vue 3 用 `definePageScope`;Vue 2 用 `definePageStore`,`tasks` 配置一字不差)
 
 ```js
-import { registerPlugin } from 'vue-page-scope'
-import taskPlugin from 'vue-page-runtime'
+// scopes/order-list.js
+import { definePageScope } from 'vue-page-scope'
 
-registerPlugin(taskPlugin)
-```
-
-两边 `registerPlugin(taskPlugin)` 写法完全一致,只是 `registerPlugin` 的来源不同。放在 `main.js` 顶部即可。
-
-**2. 在 store 中声明 tasks**
-
-```js
-// stores/order-list.js
-import { definePageStore } from 'vue-page-store'
-
-export const useOrderStore = definePageStore('orderList', {
+export const useOrderScope = definePageScope('orderList', {
   source: () => ({ list: null, versionOptions: [] }),
   state: () => ({ keyword: '', productId: '' }),
 
@@ -137,13 +138,34 @@ export const useOrderStore = definePageStore('orderList', {
 })
 ```
 
-**3. 模板里用**
+**3. 在组件里获取实例 + 模板绑定**
 
-```html
-<el-button :loading="ps.$loading.search" @click="ps.$task.run('search')">
-  搜索
-</el-button>
+Vue 3:`useXxxScope()` **必须在 `setup()` 内调用**(底层依赖 `getCurrentInstance`,enter / leave / destroy 生命周期自动接管):
+
+```vue
+<script setup>
+import { useOrderScope } from './scopes/order-list'
+
+const ps = useOrderScope()
+</script>
+
+<template>
+  <button :disabled="ps.$loading.search" @click="ps.$task.run('search')">搜索</button>
+</template>
 ```
+
+### Vue 2 用法(辅助)
+
+Vue 2 host(`vue-page-store`)与上面唯一的区别在外层接线,`tasks` 配置一字不差:
+
+| 维度 | Vue 3 · `vue-page-scope` | Vue 2 · `vue-page-store` |
+|---|---|---|
+| import 来源 | `vue-page-scope` | `vue-page-store` |
+| 定义 | `definePageScope(id, opts)` | `definePageStore(id, opts)` |
+| 取实例 | `useXxxScope()`(在 `setup()` 内) | `useXxxStore(this)`(在 `created()` / `mounted()` 内) |
+| `this` 指向 | scope | store |
+
+`tasks` / `$task` / `$loading` / `$source` / `trigger` / `canRun` / `reset` / `deps` —— 两边完全相同。Vue 2 完整写法见[完整示例](#完整示例)末尾的组件接入。
 
 ---
 
@@ -271,9 +293,9 @@ reset 不是生命周期清理垃圾桶。它的语义只有一条:**本轮 task
 
 | 调用 | 行为 |
 |------|------|
-| `store.$task.run(key)` | 运行任务。**如已在运行,先 abort 再重新运行**。返回 Promise(skip 时 resolve `undefined`) |
-| `store.$task.abort(key)` | 中断任务。不抛错 |
-| `store.$loading[key]` | 响应式 boolean。运行中为 true,结束/中断/skip 后为 false |
+| `$task.run(key)` | 运行任务。**如已在运行,先 abort 再重新运行**。返回 Promise(skip 时 resolve `undefined`) |
+| `$task.abort(key)` | 中断任务。不抛错 |
+| `$loading[key]` | 响应式 boolean。运行中为 true,结束/中断/skip 后为 false |
 
 ### loading 与 canRun / deps 的关系
 
@@ -483,7 +505,7 @@ $task.run('loadChannelOptions')
 默认行为是打印到 `console.error`。需要自定义处理时,用 `taskPlugin.create(config)`:
 
 ```js
-import { registerPlugin } from 'vue-page-store'
+import { registerPlugin } from 'vue-page-scope'
 import taskPlugin from 'vue-page-runtime'
 
 registerPlugin(taskPlugin.create({
@@ -505,7 +527,7 @@ task 和 action 同名时,dev 环境会打印 warn:
 [vue-page-runtime] task "search" has the same name as a function field on host. If this is an action, $loading.search may be shared.
 ```
 
-因为 action 的 loading 和 task 的 loading 都写入 `store.$loading`,同名会相互覆盖。改一个名字即可。
+因为 action 的 loading 和 task 的 loading 都写入 host 的 `$loading`,同名会相互覆盖。改一个名字即可。
 
 ---
 
@@ -514,10 +536,10 @@ task 和 action 同名时,dev 环境会打印 warn:
 经典场景:列表页 + 上游筛选 → 下游版本选项级联。
 
 ```js
-// stores/order-list.js
-import { definePageStore } from 'vue-page-store'
+// scopes/order-list.js
+import { definePageScope } from 'vue-page-scope'
 
-export const useOrderStore = definePageStore('orderList', {
+export const useOrderScope = definePageScope('orderList', {
   source: () => ({
     list: null,
     productOptions: null,
@@ -613,16 +635,22 @@ export const useOrderStore = definePageStore('orderList', {
   </div>
 </template>
 
-<script>
-import { useOrderStore } from './stores/order-list'
+<script setup>
+// Vue 3:必须在 setup() 内调用
+import { useOrderScope } from './scopes/order-list'
 
-export default {
-  created () {
-    this.ps = useOrderStore(this)
-  }
-}
+const ps = useOrderScope()
 </script>
 ```
+
+> Vue 2 等价写法(host = `vue-page-store`,模板完全相同):
+>
+> ```js
+> import { useOrderStore } from './stores/order-list'
+> export default {
+>   created () { this.ps = useOrderStore(this) }
+> }
+> ```
 
 读这一段 tasks 配置就能回答:
 
@@ -661,7 +689,7 @@ export default {
 ## 设计原则
 
 - **API 表面最小**:对外只有 `$task.run` / `$task.abort` / `$loading`
-- **this 就是 store**:和 action 完全一致,零学习成本
+- **this 就是 host**(Vue 3 是 scope,Vue 2 是 store):和 action 完全一致,零学习成本
 - **action 与 task 职责分离**:action 是用户主动操作,task 是页面数据流
 - **不做未来**:等真实案例再决定
 

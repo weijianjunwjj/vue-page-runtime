@@ -1,7 +1,7 @@
 /**
- * vue-page-runtime 0.2.0-alpha.0
+ * vue-page-runtime
  *
- * vue-page-store 的任务编排插件。
+ * vue-page-scope（Vue 3）/ vue-page-store（Vue 2）的任务编排插件。
  *
  * 0.2 主线：
  *   把页面数据流里的"节点语义"显性化。

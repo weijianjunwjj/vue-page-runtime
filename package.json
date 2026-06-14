@@ -38,7 +38,8 @@
   },
   "peerDependencies": {
     "vue": "^2.6.0",
-    "vue-page-store": "^0.5.0"
+    "vue-page-store": "^0.5.0",
+    "vue-page-scope": "^0.1.0"
   },
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
@@ -47,7 +48,9 @@
   "keywords": [
     "vue",
     "vue2",
+    "vue3",
     "page-store",
+    "page-scope",
     "page-runtime",
     "task",
     "async",

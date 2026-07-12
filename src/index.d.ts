@@ -64,12 +64,28 @@ export interface RuntimePluginHooks {
   destroy?: () => void;
 }
 
+/**
+ * 宿主在 install 时传入的环境上下文（由适配器决定形状，二者互斥）。
+ *
+ * - vue-page-store（Vue 2）：{ Vue }           —— 带 Vue.set，走响应式新增 key
+ * - vue-page-scope（Vue 3）：{ framework: 'vue3', ... } —— reactive 直接赋值即响应
+ *
+ * runtime 只做运行时探测，不静态依赖任何一套宿主；两个字段都可选。
+ */
+export interface RuntimeHostContext {
+  /** Vue 3 适配器标记；vue-page-scope 传入 'vue3'。 */
+  framework?: 'vue3' | string;
+  /** Vue 2 适配器传入的 Vue 构造器（含 Vue.set）；Vue 3 下不存在。 */
+  Vue?: any;
+  [key: string]: any;
+}
+
 export interface RuntimePlugin {
   name: 'tasks';
   install(
     store: any,
     taskDefs: RuntimeTaskMap,
-    context: { Vue: any }
+    context: RuntimeHostContext
   ): RuntimePluginHooks | void;
 }
 

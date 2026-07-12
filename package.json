@@ -11,14 +11,15 @@
   "bugs": {
     "url": "https://github.com/weijianjunwjj/vue-page-runtime/issues"
   },
-  "main": "dist/index.cjs.js",
-  "module": "dist/index.esm.js",
+  "main": "dist/index.cjs",
+  "module": "dist/index.mjs",
   "unpkg": "dist/index.umd.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist",
     "src",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "exports": {
@@ -33,13 +34,22 @@
   },
   "scripts": {
     "build": "rollup -c rollup.config.mjs && node scripts/copy-types.js",
+    "test": "node test/runtime-alpha0.spec.mjs && node test/host-adapter-selfcheck.mjs && node test/vue3/smoke.mjs",
     "prepublishOnly": "npm run build",
     "release": "bash scripts/release.sh"
   },
   "peerDependencies": {
-    "vue": "^2.6.0",
+    "vue": "^2.6.0 || ^3.0.0",
     "vue-page-store": "^0.5.0",
-    "vue-page-scope": "^0.1.0"
+    "vue-page-scope": "^0.1.0 || ^0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "vue-page-store": {
+      "optional": true
+    },
+    "vue-page-scope": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",

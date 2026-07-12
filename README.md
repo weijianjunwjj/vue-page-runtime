@@ -43,13 +43,22 @@
 
 ## 安装
 
+> ⚠️ **验证期务必带上版本或 `@alpha`。** 当前 npm `latest` 仍指向早期的 `0.1.1`(仅 Vue 2 peer),
+> 直接 `npm install vue-page-runtime`(不带 tag)会解析到 `0.1.1`,在 Vue 3 项目下产生 `ERESOLVE`。
+> 支持 Vue 3 + `vue-page-scope@0.2` 的版本发布在 **`alpha` dist-tag** 上。
+
 ```bash
-# 验证期(alpha tag)
+# Vue 3 + vue-page-scope@0.2 —— 推荐显式版本(最稳)
+npm install vue-page-runtime@0.2.0-alpha.4
+
+# 或跟随 alpha dist-tag
 npm install vue-page-runtime@alpha
 
-# 验证通过后将发布为 latest
+# 不要这样(会命中 latest=0.1.1 → Vue 3 下 ERESOLVE):
 # npm install vue-page-runtime
 ```
+
+无需 `--force`,无需 `--legacy-peer-deps`。Vue 3 项目**不需要**安装 `vue-page-store`。
 
 发布产物:
 
@@ -58,7 +67,7 @@ npm install vue-page-runtime@alpha
 - UMD:`dist/index.umd.js`
 - UMD min:`dist/index.umd.min.js`
 
-同时保留 `dist/index.cjs` / `dist/index.mjs` 作为 package `exports` 入口,兼容旧版引用路径。
+package `exports` 入口指向 `dist/index.cjs`(require)与 `dist/index.mjs`(import),类型为 `dist/index.d.ts`。
 
 构建:
 
@@ -68,12 +77,20 @@ npm run build
 
 Host(二选一,任选其一作为运行宿主):
 
-- **Vue 3** —— `vue-page-scope@^0.1.0`(主要目标,本文档示例以 Vue 3 为主)
+- **Vue 3** —— `vue-page-scope@^0.1.0 || ^0.2.0`(主要目标,本文档示例以 Vue 3 为主)
 - **Vue 2.6** —— `vue-page-store@^0.5.0`
 
-> `vue-page-runtime` 自身不直接依赖 vue,它通过 host 在 install 时注入的 ctx 获取响应式能力——**任务语义(`trigger` / `canRun` / `reset` / `deps` / `$task` / `$loading`)在两个 host 上完全一致**,只有"如何定义、如何在组件里获取实例"不同(见[Vue 2 用法](#vue-2-用法辅助))。
+> `vue-page-runtime` 自身不直接依赖 vue / vue-page-scope / vue-page-store,它通过 host 在 install 时注入的
+> ctx(`{ framework:'vue3', ... }` 或 `{ Vue }`)在运行时探测宿主——源码零静态 import 任一宿主。
+> 因此两个 host 适配器互斥且**按需**:Vue 3 只装 `vue-page-scope`、Vue 2 只装 `vue-page-store`。
+> `peerDependencies` 中 `vue` 放宽为 `^2.6.0 || ^3.0.0`,`vue-page-store` 与 `vue-page-scope` 在
+> `peerDependenciesMeta` 里标记为 `optional`,未使用的一套不会被 npm 强制安装,也不参与模块解析。
 >
-> **成熟度**:任务语义已在 Vue 2 真实页面 Lab 验证通过;`vue-page-scope`(Vue 3)适配目前仅过最小 smoke,尚未经真实业务页面验证,生产环境请自行评估。
+> **任务语义(`trigger` / `canRun` / `reset` / `deps` / `$task` / `$loading`)在两个 host 上完全一致**,
+> 只有"如何定义、如何在组件里获取实例"不同(见[Vue 2 用法](#vue-2-用法辅助))。
+>
+> **成熟度**:任务语义已在 Vue 2 真实页面 Lab 验证通过;Vue 3 + `vue-page-scope@0.2.0` 适配已过
+> 消费端 tgz 安装 + 核心 Gate(注册 / tasks / loading / abort / 生命周期,共 38 项)验证。
 
 ---
 
@@ -166,6 +183,66 @@ Vue 2 host(`vue-page-store`)与上面唯一的区别在外层接线,`tasks` 配�
 | `this` 指向 | scope | store |
 
 `tasks` / `$task` / `$loading` / `$source` / `trigger` / `canRun` / `reset` / `deps` —— 两边完全相同。Vue 2 完整写法见[完整示例](#完整示例)末尾的组件接入。
+
+---
+
+## 最小 Vue 3 接入示例(只读拉取 + 手动重试)
+
+以下示例只使用公开 API(`vue-page-scope` + `vue-page-runtime` 的 `registerPlugin` / `definePageScope` /
+`$task` / `$loading`),不引用任何仓库内部路径,可直接照搬到 Vue 3 项目:
+
+```js
+// main.js —— 全局注册一次
+import { registerPlugin } from 'vue-page-scope'
+import taskPlugin from 'vue-page-runtime'
+registerPlugin(taskPlugin)
+```
+
+```js
+// scopes/job.js
+import { definePageScope } from 'vue-page-scope'
+
+export const useJobScope = definePageScope('job', {
+  source: () => ({ bundle: null }),
+  state: () => ({ jobId: '' }),
+
+  tasks: {
+    // trigger:enter —— 页面进入自动拉取;manual 重试走同一个 key
+    loadJobBundle: {
+      trigger: 'enter',
+      canRun () { return Boolean(this.jobId) },   // 无 jobId 不发请求
+      reset () { this.$source.bundle = null },     // 被 skip 时清理自身
+      async run ({ signal }) {                     // run 必接 signal 并透传
+        const res = await fetch(`/api/jobs/${this.jobId}/bundle`, { signal })
+        this.$source.bundle = await res.json()
+      }
+    }
+  }
+})
+```
+
+```vue
+<!-- JobPage.vue -->
+<script setup>
+import { useJobScope } from './scopes/job'
+const job = useJobScope()   // 必须在 setup() 内
+</script>
+
+<template>
+  <button :disabled="job.$loading.loadJobBundle" @click="job.$task.run('loadJobBundle')">
+    重试
+  </button>
+  <button @click="job.$task.abort('loadJobBundle')">取消</button>
+</template>
+```
+
+行为约定:
+
+- `trigger:'enter'` 页面进入自动执行;`$task.run('loadJobBundle')` 手动重试用同一个 key,会先 abort 上一次再重跑。
+- `run` 收到的 `signal` 透传给 `fetch`;**重复 run / leave / destroy 都会自动 abort** 进行中的请求。
+- `$loading.loadJobBundle` 在 success / error / abort / skip 各路径下都会恢复为 `false`。
+- 被 abort 的迟到 Promise 会 reject,不会把过期结果写回 `$source`(见 [abort 的边界](#abort-的边界--signal-必须透传))。
+- 该示例不使用 `deps`、不处理写操作、不接管 SSE —— 这些都不是本插件的职责。
 
 ---
 

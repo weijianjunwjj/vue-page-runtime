@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "vue": "^3.5.0",
-    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.4.tgz",
+    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.5.tgz",
     "vue-page-scope": "0.2.0"
   },
   "devDependencies": {

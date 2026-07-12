@@ -1,2 +1,5 @@
 node_modules
 dist
+
+# npm pack 产物 —— 不入库
+*.tgz

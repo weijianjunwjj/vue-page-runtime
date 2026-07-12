@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "vue": "^2.7.16",
-    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.4.tgz",
+    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.5.tgz",
     "vue-page-store": "^0.5.3"
   }
 }

@@ -48,8 +48,9 @@
 > 支持 Vue 3 + `vue-page-scope@0.2` 的版本发布在 **`alpha` dist-tag** 上。
 
 ```bash
-# Vue 3 + vue-page-scope@0.2 —— 推荐显式版本(最稳)
-npm install vue-page-runtime@0.2.0-alpha.4
+# Vue 3 —— 先装宿主，再装 Runtime(推荐显式版本，最稳)
+npm install vue-page-scope@0.2.0
+npm install vue-page-runtime@0.2.0-alpha.5
 
 # 或跟随 alpha dist-tag
 npm install vue-page-runtime@alpha
@@ -58,7 +59,8 @@ npm install vue-page-runtime@alpha
 # npm install vue-page-runtime
 ```
 
-无需 `--force`,无需 `--legacy-peer-deps`。Vue 3 项目**不需要**安装 `vue-page-store`。
+无需 `--force`,无需 `--legacy-peer-deps`。Vue 3 项目**不需要**也**不会**被牵连安装 `vue-page-store`
+(自 `0.2.0-alpha.5` 起,Runtime 根包不再声明任何宿主 peer，见下)。
 
 发布产物:
 
@@ -82,15 +84,22 @@ Host(二选一,任选其一作为运行宿主):
 
 > `vue-page-runtime` 自身不直接依赖 vue / vue-page-scope / vue-page-store,它通过 host 在 install 时注入的
 > ctx(`{ framework:'vue3', ... }` 或 `{ Vue }`)在运行时探测宿主——源码零静态 import 任一宿主。
-> 因此两个 host 适配器互斥且**按需**:Vue 3 只装 `vue-page-scope`、Vue 2 只装 `vue-page-store`。
-> `peerDependencies` 中 `vue` 放宽为 `^2.6.0 || ^3.0.0`,`vue-page-store` 与 `vue-page-scope` 在
-> `peerDependenciesMeta` 里标记为 `optional`,未使用的一套不会被 npm 强制安装,也不参与模块解析。
+>
+> **因此 Runtime 根包只声明一个 peer:`vue: "^2.6.0 || ^3.0.0"`,不声明 `vue-page-store` /
+> `vue-page-scope`(自 `0.2.0-alpha.5` 起)。** 宿主适配器是**消费者的选择**,由消费者自行安装:
+>
+> - **Vue 3 消费者**自行安装 `vue-page-scope`(OfferFlow 使用 `vue-page-scope@0.2.0`)。
+> - **Vue 2 消费者**自行安装 `vue-page-store`(`^0.5.0`)。
+> - Runtime 根包**不替消费者选择、也不校验**适配器宿主,更不会要求 Vue 3 项目安装 `vue-page-store`。
+>
+> 早期版本(≤ `0.2.0-alpha.4`)曾把两个宿主写成 `optional` peer,但 npm 在解析 optional peer 时
+> 仍会拉取其自身的 `vue@^2.6.0` peer,与 Vue 3 冲突而 `ERESOLVE`。`alpha.5` 通过**彻底移除**宿主 peer 修复。
 >
 > **任务语义(`trigger` / `canRun` / `reset` / `deps` / `$task` / `$loading`)在两个 host 上完全一致**,
 > 只有"如何定义、如何在组件里获取实例"不同(见[Vue 2 用法](#vue-2-用法辅助))。
 >
 > **成熟度**:任务语义已在 Vue 2 真实页面 Lab 验证通过;Vue 3 + `vue-page-scope@0.2.0` 适配已过
-> 消费端 tgz 安装 + 核心 Gate(注册 / tasks / loading / abort / 生命周期,共 38 项)验证。
+> 消费端 tgz 安装 + 真实 OfferFlow 依赖树安装 + 核心 Gate(注册 / tasks / loading / abort / 生命周期)验证。
 
 ---
 

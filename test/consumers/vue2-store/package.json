@@ -1,0 +1,15 @@
+{
+  "name": "vpr-consumer-vue2-store",
+  "version": "0.0.0",
+  "private": true,
+  "description": "干净 Vue2 + vue-page-store@0.5.x 回归夹具，通过真实 .tgz 安装 vue-page-runtime，不安装 vue-page-scope。",
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "vue": "^2.7.16",
+    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.4.tgz",
+    "vue-page-store": "^0.5.3"
+  }
+}

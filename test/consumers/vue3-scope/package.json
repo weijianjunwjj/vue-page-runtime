@@ -1,0 +1,20 @@
+{
+  "name": "vpr-consumer-vue3-scope",
+  "version": "0.0.0",
+  "private": true,
+  "description": "干净 Vue3 + vue-page-scope@0.2.0 消费端夹具，通过真实 .tgz 安装 vue-page-runtime，不安装 vue-page-store。",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "vue-page-runtime": "file:../vue-page-runtime-0.2.0-alpha.4.tgz",
+    "vue-page-scope": "0.2.0"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "typescript": "^5.4.0"
+  }
+}
